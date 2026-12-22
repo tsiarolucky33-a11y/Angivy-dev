@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="mg">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Angivy MG — Admin Console</title>
+  <style>
+    :root {
+      --bg: #070a10;
+      --surface: #111726;
+      --surface-2: #182135;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f3f6fc;
+      --muted: #8b99b5;
+      --cyan: #00e5ff;
+      --pink: #ff2d78;
+      --orange: #ff7a00;
+      --success: #16d68a;
+      --danger: #ff4757;
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+    }
+
+    .app { max-width: 720px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 16px;
+      background: #0d1320;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .badge {
+      padding: 4px 10px; border-radius: 999px;
+      background: rgba(255, 45, 120, 0.18); color: #ff8fb3;
+      border: 1px solid rgba(255, 45, 120, 0.4);
+      font-size: 0.72rem; font-weight: 800; letter-spacing: 0.6px;
+    }
+
+    .toast {
+      margin: 12px 16px 0; padding: 11px 14px; border-radius: 12px;
+      font-size: 0.86rem; display: none; justify-content: space-between; align-items: center;
+      border: 1px solid var(--border); background: var(--surface-2);
+    }
+    .toast.show { display: flex; }
+    .toast.error { border-color: rgba(255, 71, 87, 0.55); color: #ff9aa3; }
+    .toast.success { border-color: rgba(22, 214, 138, 0.5); color: #8af5c8; }
+
+    .content { flex: 1; padding: 16px 16px 88px; }
+    .hidden { display: none !important; }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px; margin-bottom: 14px;
+    }
+
+    .stats {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px;
+    }
+    @media (min-width: 560px) { .stats { grid-template-columns: repeat(4, 1fr); } }
+
+    .stat {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px; text-align: center;
+    }
+    .stat-num { font-size: 1.45rem; font-weight: 800; color: var(--cyan); }
+    .stat-lbl { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+
+    .tabs {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+      background: var(--surface); padding: 6px; border-radius: 14px;
+      border: 1px solid var(--border); margin-bottom: 14px;
+    }
+    .tab-btn {
+      border: 0; background: transparent; color: var(--muted);
+      padding: 10px 6px; border-radius: 10px; font-weight: 700; font-size: 0.8rem; cursor: pointer;
+    }
+    .tab-btn.active { background: var(--surface-2); color: var(--cyan); }
+
+    .input {
+      width: 100%; padding: 12px 13px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text);
+      font-size: 0.92rem; outline: none; margin-bottom: 10px;
+    }
+    .input:focus { border-color: var(--cyan); }
+
+    .btn {
+      border: 0; border-radius: 12px; padding: 11px 14px;
+      font-weight: 700; font-size: 0.86rem; cursor: pointer;
+    }
+    .btn-full { width: 100%; }
+    .btn-primary { background: linear-gradient(135deg, #00e5ff, #2b8cff); color: #061018; }
+    .btn-danger { background: rgba(255, 71, 87, 0.16); color: #ff8f99; border: 1px solid rgba(255, 71, 87, 0.35); }
+    .btn-success { background: rgba(22, 214, 138, 0.16); color: #7ef2c4; border: 1px solid rgba(22, 214, 138, 0.35); }
+    .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+
+    .item {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 13px; margin-bottom: 10px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .item-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .item-title { font-weight: 700; font-size: 0.96rem; }
+    .item-meta { font-size: 0.78rem; color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .thumbs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .thumbs img { width: 100%; height: 120px; object-fit: cover; border-radius: 10px; background: #0d1320; }
+
+    .pill { padding: 3px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
+    .pill-ok { background: rgba(22, 214, 138, 0.15); color: #6ef0bd; }
+    .pill-warn { background: rgba(255, 122, 0, 0.16); color: #ffb066; }
+    .pill-bad { background: rgba(255, 71, 87, 0.16); color: #ff8f99; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <strong>ANGIVY MG</strong>
+        <span class="badge">ADMIN</span>
+      </div>
+      <button id="logoutBtn" class="btn btn-secondary hidden" style="padding:7px 11px;font-size:0.78rem;" type="button">Hivoaka</button>
+    </header>
+
+    <div id="toast" class="toast">
+      <span id="toastText"></span>
+      <button id="toastClose" class="btn btn-secondary" style="padding:3px 8px;font-size:0.72rem;" type="button">OK</button>
+    </div>
+
+    <main class="content">
+      <!-- Admin Login -->
+      <section id="loginView">
+        <div class="card" style="margin-top:40px;">
+          <h2 style="margin:0 0 6px;">Fidirana Admin</h2>
+          <p style="margin:0 0 14px;color:var(--muted);font-size:0.86rem;">Atsofoy ny tenimiafina admin mba hitantanana ny Angivy MG.</p>
+          <form id="loginForm">
+            <input id="adminPassInput" class="input" type="password" placeholder="Tenimiafina admin" required />
+            <button class="btn btn-primary btn-full" type="submit">Miditra</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Admin Dashboard -->
+      <section id="dashView" class="hidden">
+        <div class="stats">
+          <div class="stat"><div id="stUsers" class="stat-num">0</div><div class="stat-lbl">Users</div></div>
+          <div class="stat"><div id="stBattles" class="stat-num">0</div><div class="stat-lbl">Duels</div></div>
+          <div class="stat"><div id="stVotes" class="stat-num">0</div><div class="stat-lbl">Votes</div></div>
+          <div class="stat"><div id="stReports" class="stat-num" style="color:var(--pink);">0</div><div class="stat-lbl">Reports</div></div>
+        </div>
+
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="battles" type="button">Duels</button>
+          <button class="tab-btn" data-tab="users" type="button">Users</button>
+          <button class="tab-btn" data-tab="reports" type="button">Reports</button>
+          <button class="tab-btn" data-tab="banner" type="button">Hafatra</button>
+        </div>
+
+        <div id="tabBattles">
+          <div id="battlesList"></div>
+        </div>
+
+        <div id="tabUsers" class="hidden">
+          <div id="usersList"></div>
+        </div>
+
+        <div id="tabReports" class="hidden">
+          <div id="reportsList"></div>
+        </div>
+
+        <div id="tabBanner" class="hidden">
+          <div class="card">
+            <h3 style="margin:0 0 6px;">Hafatra mivantana (APK User)</h3>
+            <p style="margin:0 0 12px;color:var(--muted);font-size:0.84rem;">Hiseho eo ambony amin'ny findain'ny mpampiasa rehetra izay soratanao eto.</p>
+            <input id="bannerInput" class="input" type="text" placeholder="ohatra: Misaotra nampiasa Angivy MG!" />
+            <div class="actions">
+              <button id="saveBannerBtn" class="btn btn-primary" type="button">Avoahy ny hafatra</button>
+              <button id="clearBannerBtn" class="btn btn-danger" type="button">Fafao ny hafatra</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      // Ovay ny tenimiafina admin eto
+      var ADMIN_PASSWORD = "admin1234";
+
+      var TURSO_DB_URL = "libsql://angivy-tsiarolucky33-a11y.aws-ap-northeast-1.turso.io";
+      var TURSO_AUTH_TOKEN = "eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCJ9.eyJhIjoicnciLCJpYXQiOjE3OTc5NjI5NzUsImlkIjoiMDFhMjllZjEtYTQwMS03YjA1LTk3MzItNzRmNGExZWUxMjE1Iiwia2lkIjoiajlrNGdRaldLVFllUFNUcGc5c3YyaHJOaDRkekYyZTl6VWRHUUxtbzkwOCIsInJpZCI6ImYzNDQxNGE5LThjODAtNGZmNy1iNzNhLTZhZTY2ZjZjZTFhOCJ9.vo5mY774m58mVIEnDrngup38_zt4YIKbjVuPBBYM-2nsU5QH4uhbLDWBYrUj-m8m17v7M98Ow4JLB4R_67sDDA";
+      var TURSO_HTTP_URL = TURSO_DB_URL.replace(/^libsql:\/\//, "https://") + "/v2/pipeline";
+      var AUTH_KEY = "angivy_admin_ok";
+
+      function $(id) { return document.getElementById(id); }
+
+      function showToast(msg, type) {
+        $("toastText").textContent = String(msg || "");
+        $("toast").className = "toast show " + (type || "success");
+      }
+      function hideToast() { $("toast").className = "toast"; }
+
+      function toArg(val) {
+        if (val === null || val === undefined) return { type: "null", value: null };
+        if (typeof val === "number") return { type: "integer", value: String(val) };
+        return { type: "text", value: String(val) };
+      }
+
+      function tursoQuery(sql, args) {
+        var rawArgs = args || [];
+        var mapped = [];
+        for (var i = 0; i < rawArgs.length; i++) mapped.push(toArg(rawArgs[i]));
+
+        return fetch(TURSO_HTTP_URL, {
+          method: "POST",
+          headers: {
+            "Authorization": "Bearer " + TURSO_AUTH_TOKEN,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            requests: [
+              { type: "execute", stmt: { sql: sql, args: mapped } },
+              { type: "close" }
+            ]
+          })
+        }).then(function (res) {
+          return res.json().then(function (data) {
+            if (!res.ok) throw new Error(data.message || "Turso HTTP " + res.status);
+            var exec = data.results && data.results[0];
+            if (exec && exec.type === "error") throw new Error((exec.error && exec.error.message) || "SQL Error");
+            var cols = ((exec && exec.response && exec.response.result && exec.response.result.cols) || []).map(function (c) { return c.name; });
+            var rows = (exec && exec.response && exec.response.result && exec.response.result.rows) || [];
+            return rows.map(function (row) {
+              var obj = {};
+              for (var j = 0; j < row.length; j++) {
+                var cell = row[j];
+                obj[cols[j]] = cell.type === "integer" ? Number(cell.value) : cell.value;
+              }
+              return obj;
+            });
+          });
+        });
+      }
+
+      function refreshStats() {
+        return Promise.all([
+          tursoQuery("SELECT COUNT(*) AS c FROM users"),
+          tursoQuery("SELECT COUNT(*) AS c FROM battles"),
+          tursoQuery("SELECT COUNT(*) AS c FROM votes"),
+          tursoQuery("SELECT COUNT(*) AS c FROM reports WHERE status = 'open'")
+        ]).then(function (res) {
+          $("stUsers").textContent = String((res[0][0] && res[0][0].c) || 0);
+          $("stBattles").textContent = String((res[1][0] && res[1][0].c) || 0);
+          $("stVotes").textContent = String((res[2][0] && res[2][0].c) || 0);
+          $("stReports").textContent = String((res[3][0] && res[3][0].c) || 0);
+        });
+      }
+
+      function loadBattles() {
+        return tursoQuery("SELECT * FROM battles ORDER BY created_at DESC LIMIT 40").then(function (rows) {
+          if (!rows.length) {
+            $("battlesList").innerHTML = '<div class="card">Mbola tsy misy duel.</div>';
+            return;
+          }
+          var html = "";
+          for (var i = 0; i < rows.length; i++) {
+            var b = rows[i];
+            var pillClass = b.status === "approved" ? "pill-ok" : (b.status === "rejected" ? "pill-bad" : "pill-warn");
+            html +=
+              '<div class="item">' +
+                '<div class="item-head">' +
+                  '<div class="item-title">' + b.title + '</div>' +
+                  '<span class="pill ' + pillClass + '">' + b.status + '</span>' +
+                '</div>' +
+                '<div class="item-meta">' + b.category + ' · 💋 ' + b.votes_a + ' | ❤️ ' + b.votes_b + '</div>' +
+                '<div class="thumbs">' +
+                  '<img src="' + b.photo_a_url + '" alt="A" />' +
+                  '<img src="' + b.photo_b_url + '" alt="B" />' +
+                '</div>' +
+                '<div class="actions">' +
+                  '<button class="btn btn-success" data-act="approve" data-id="' + b.id + '" type="button">Approve</button>' +
+                  '<button class="btn btn-secondary" data-act="reject" data-id="' + b.id + '" type="button">Hide</button>' +
+                  '<button class="btn btn-danger" data-act="delete" data-id="' + b.id + '" type="button">Fafao</button>' +
+                '</div>' +
+              '</div>';
+          }
+          $("battlesList").innerHTML = html;
+          bindBattleActions();
+        });
+      }
+
+      function bindBattleActions() {
+        var btns = $("battlesList").querySelectorAll("button[data-act]");
+        for (var i = 0; i < btns.length; i++) {
+          btns[i].addEventListener("click", function () {
+            var id = this.dataset.id;
+            var act = this.dataset.act;
+            var p;
+            if (act === "delete") {
+              p = tursoQuery("DELETE FROM votes WHERE battle_id = ?", [id]).then(function () {
+                return tursoQuery("DELETE FROM reports WHERE battle_id = ?", [id]);
+              }).then(function () {
+                return tursoQuery("DELETE FROM battles WHERE id = ?", [id]);
+              });
+            } else {
+              var status = act === "approve" ? "approved" : "rejected";
+              p = tursoQuery("UPDATE battles SET status = ? WHERE id = ?", [status, id]);
+            }
+            p.then(function () {
+              showToast("Vita ny fanovana!", "success");
+              refreshAll();
+            }).catch(function (err) { showToast(err.message, "error"); });
+          });
+        }
+      }
+
+      function loadUsers() {
+        return tursoQuery("SELECT id, pseudo, is_banned, wins, reactions FROM users ORDER BY created_at DESC LIMIT 50").then(function (rows) {
+          if (!rows.length) {
+            $("usersList").innerHTML = '<div class="card">Mbola tsy misy mpampiasa.</div>';
+            return;
+          }
+          var html = "";
+          for (var i = 0; i < rows.length; i++) {
+            var u = rows[i];
+            var banned = Boolean(u.is_banned);
+            html +=
+              '<div class="item">' +
+                '<div class="item-head">' +
+                  '<div><div class="item-title">@' + u.pseudo + '</div><div class="item-meta">Wins: ' + u.wins + ' · Reactions: ' + u.reactions + '</div></div>' +
+                  '<span class="pill ' + (banned ? "pill-bad" : "pill-ok") + '">' + (banned ? "Banned" : "Active") + '</span>' +
+                '</div>' +
+                '<div class="actions">' +
+                  '<button class="btn ' + (banned ? "btn-success" : "btn-danger") + '" data-uid="' + u.id + '" data-ban="' + (banned ? "0" : "1") + '" type="button">' + (banned ? "Unban" : "Ban") + '</button>' +
+                '</div>' +
+              '</div>';
+          }
+          $("usersList").innerHTML = html;
+          var btns = $("usersList").querySelectorAll("button[data-uid]");
+          for (var j = 0; j < btns.length; j++) {
+            btns[j].addEventListener("click", function () {
+              var uid = this.dataset.uid;
+              var nextBan = Number(this.dataset.ban);
+              tursoQuery("UPDATE users SET is_banned = ? WHERE id = ?", [nextBan, uid]).then(function () {
+                showToast(nextBan ? "Voasakana ny kaonty." : "Naverina ny kaonty.", "success");
+                loadUsers();
+              }).catch(function (err) { showToast(err.message, "error"); });
+            });
+          }
+        });
+      }
+
+      function loadReports() {
+        return tursoQuery("SELECT r.id, r.battle_id, r.reason, r.status, b.title FROM reports r LEFT JOIN battles b ON b.id = r.battle_id ORDER BY r.created_at DESC LIMIT 40").then(function (rows) {
+          if (!rows.length) {
+            $("reportsList").innerHTML = '<div class="card">Tsy misy signalement.</div>';
+            return;
+          }
+          var html = "";
+          for (var i = 0; i < rows.length; i++) {
+            var r = rows[i];
+            html +=
+              '<div class="item">' +
+                '<div class="item-head">' +
+                  '<div class="item-title">' + (r.title || r.battle_id) + '</div>' +
+                  '<span class="pill ' + (r.status === "open" ? "pill-bad" : "pill-ok") + '">' + r.status + '</span>' +
+                '</div>' +
+                '<div class="item-meta">Antony: ' + r.reason + '</div>' +
+                '<div class="actions">' +
+                  '<button class="btn btn-success" data-rid="' + r.id + '" type="button">Resolved</button>' +
+                '</div>' +
+              '</div>';
+          }
+          $("reportsList").innerHTML = html;
+          var btns = $("reportsList").querySelectorAll("button[data-rid]");
+          for (var j = 0; j < btns.length; j++) {
+            btns[j].addEventListener("click", function () {
+              tursoQuery("UPDATE reports SET status = 'resolved' WHERE id = ?", [this.dataset.rid]).then(function () {
+                showToast("Voavaha ny signalement.", "success");
+                refreshAll();
+              }).catch(function (err) { showToast(err.message, "error"); });
+            });
+          }
+        });
+      }
+
+      function loadBanner() {
+        return tursoQuery("SELECT value FROM app_settings WHERE key = 'announcement' LIMIT 1").then(function (rows) {
+          $("bannerInput").value = (rows[0] && rows[0].value) || "";
+        });
+      }
+
+      function refreshAll() {
+        refreshStats().catch(function () {});
+        loadBattles().catch(function (err) { showToast(err.message, "error"); });
+        loadUsers().catch(function () {});
+        loadReports().catch(function () {});
+        loadBanner().catch(function () {});
+      }
+
+      function openDash() {
+        $("loginView").classList.add("hidden");
+        $("dashView").classList.remove("hidden");
+        $("logoutBtn").classList.remove("hidden");
+        refreshAll();
+      }
+
+      $("loginForm").addEventListener("submit", function (e) {
+        e.preventDefault();
+        if ($("adminPassInput").value === ADMIN_PASSWORD) {
+          localStorage.setItem(AUTH_KEY, "1");
+          hideToast();
+          openDash();
+        } else {
+          showToast("Diso ny tenimiafina admin.", "error");
+        }
+      });
+
+      $("logoutBtn").addEventListener("click", function () {
+        localStorage.removeItem(AUTH_KEY);
+        $("dashView").classList.add("hidden");
+        $("logoutBtn").classList.add("hidden");
+        $("loginView").classList.remove("hidden");
+      });
+
+      var tabBtns = document.querySelectorAll(".tab-btn");
+      for (var t = 0; t < tabBtns.length; t++) {
+        tabBtns[t].addEventListener("click", function () {
+          var target = this.dataset.tab;
+          for (var k = 0; k < tabBtns.length; k++) tabBtns[k].classList.remove("active");
+          this.classList.add("active");
+          $("tabBattles").classList.toggle("hidden", target !== "battles");
+          $("tabUsers").classList.toggle("hidden", target !== "users");
+          $("tabReports").classList.toggle("hidden", target !== "reports");
+          $("tabBanner").classList.toggle("hidden", target !== "banner");
+        });
+      }
+
+      $("saveBannerBtn").addEventListener("click", function () {
+        var msg = $("bannerInput").value.trim();
+        tursoQuery(
+          "INSERT OR REPLACE INTO app_settings (key, value, updated_at) VALUES ('announcement', ?, ?)",
+          [msg, Date.now()]
+        ).then(function () {
+          showToast("Nalefa tany amin'ny APK User ny hafatra!", "success");
+        }).catch(function (err) { showToast(err.message, "error"); });
+      });
+
+      $("clearBannerBtn").addEventListener("click", function () {
+        tursoQuery("DELETE FROM app_settings WHERE key = 'announcement'").then(function () {
+          $("bannerInput").value = "";
+          showToast("Voafafa ny hafatra.", "success");
+        }).catch(function (err) { showToast(err.message, "error"); });
+      });
+
+      $("toastClose").addEventListener("click", hideToast);
+
+      if (localStorage.getItem(AUTH_KEY) === "1") openDash();
+    })();
+  </script>
+</body>
+</html>
