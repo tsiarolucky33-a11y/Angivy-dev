@@ -277,4 +277,265 @@
       }
 
       function loadBattles() {
-        return tursoQuery("SELECT * FROM battles ORDER BY created_at DESC LIMIT 40").then(function (
+        return tursoQuery("SELECT * FROM battles ORDER BY created_at DESC LIMIT 40").then(function (rows) {
+          if (!rows.length) {
+            $("battlesList").innerHTML = '<div class="card">Mbola tsy misy duel.</div>';
+            return;
+          }
+          var html = "";
+          for (var i = 0; i < rows.length; i++) {
+            var b = rows[i];
+            var pillClass = b.status === "approved" ? "pill-ok" : (b.status === "rejected" ? "pill-bad" : "pill-warn");
+            html +=
+              '<div class="item" data-battle-id="' + b.id + '" data-owner-id="' + b.owner_id + '">' +
+                '<div class="item-head">' +
+                  '<div class="item-title">' + b.title + '</div>' +
+                  '<span class="pill ' + pillClass + '">' + b.status + '</span>' +
+                '</div>' +
+                '<div class="item-meta">' + b.category + ' · 💋 ' + b.votes_a + ' | ❤️ ' + b.votes_b + '</div>' +
+                '<div class="thumbs">' +
+                  '<div class="thumb-box"><img src="' + b.photo_a_url + '" alt="A" /><span class="item-meta">Sary A (💋)</span></div>' +
+                  '<div class="thumb-box"><img src="' + b.photo_b_url + '" alt="B" /><span class="item-meta">Sary B (❤️)</span></div>' +
+                '</div>' +
+                '<div class="vote-edit-grid">' +
+                  '<div>' +
+                    '<label>Reaction A (💋)</label>' +
+                    '<input class="input votes-a-input" type="number" min="0" value="' + Number(b.votes_a || 0) + '" />' +
+                  '</div>' +
+                  '<div>' +
+                    '<label>Reaction B (❤️)</label>' +
+                    '<input class="input votes-b-input" type="number" min="0" value="' + Number(b.votes_b || 0) + '" />' +
+                  '</div>' +
+                '</div>' +
+                '<div class="actions">' +
+                  '<button class="btn btn-pink" data-boost="A:500" data-id="' + b.id + '" type="button">+500 A</button>' +
+                  '<button class="btn btn-pink" data-boost="B:500" data-id="' + b.id + '" type="button">+500 B</button>' +
+                  '<button class="btn btn-primary" data-boost="B:3000" data-id="' + b.id + '" type="button">Atokana B = 3000</button>' +
+                  '<button class="btn btn-success" data-act="save-votes" data-id="' + b.id + '" type="button">Tehirizo isa</button>' +
+                '</div>' +
+                '<div class="actions">' +
+                  '<button class="btn btn-success" data-act="approve" data-id="' + b.id + '" type="button">Approve</button>' +
+                  '<button class="btn btn-secondary" data-act="reject" data-id="' + b.id + '" type="button">Hide</button>' +
+                  '<button class="btn btn-danger" data-act="delete" data-id="' + b.id + '" type="button">Fafao</button>' +
+                '</div>' +
+              '</div>';
+          }
+          $("battlesList").innerHTML = html;
+          bindBattleActions();
+        });
+      }
+
+      function syncOwnerReactions(ownerId, delta) {
+        if (!ownerId || !delta) return Promise.resolve();
+        return tursoQuery(
+          "UPDATE users SET reactions = MAX(0, reactions + ?) WHERE id = ?",
+          [delta, ownerId]
+        ).catch(function () {});
+      }
+
+      function bindBattleActions() {
+        var boostBtns = $("battlesList").querySelectorAll("button[data-boost]");
+        for (var i = 0; i < boostBtns.length; i++) {
+          boostBtns[i].addEventListener("click", function () {
+            var parts = this.dataset.boost.split(":");
+            var side = parts[0];
+            var val = Number(parts[1]);
+            var card = this.closest(".item");
+            var inputA = card.querySelector(".votes-a-input");
+            var inputB = card.querySelector(".votes-b-input");
+            if (side === "A") inputA.value = String(Number(inputA.value || 0) + val);
+            if (side === "B") {
+              if (val === 3000) inputB.value = "3000";
+              else inputB.value = String(Number(inputB.value || 0) + val);
+            }
+            card.querySelector('button[data-act="save-votes"]').click();
+          });
+        }
+
+        var btns = $("battlesList").querySelectorAll("button[data-act]");
+        for (var j = 0; j < btns.length; j++) {
+          btns[j].addEventListener("click", function () {
+            var id = this.dataset.id;
+            var act = this.dataset.act;
+            var card = this.closest(".item");
+            var ownerId = card.dataset.ownerId;
+            var p;
+
+            if (act === "save-votes") {
+              var nextA = Math.max(0, parseInt(card.querySelector(".votes-a-input").value, 10) || 0);
+              var nextB = Math.max(0, parseInt(card.querySelector(".votes-b-input").value, 10) || 0);
+              p = tursoQuery("SELECT votes_a, votes_b FROM battles WHERE id = ? LIMIT 1", [id]).then(function (rows) {
+                var prev = rows[0] || { votes_a: 0, votes_b: 0 };
+                var delta = (nextA + nextB) - (Number(prev.votes_a || 0) + Number(prev.votes_b || 0));
+                return tursoQuery(
+                  "UPDATE battles SET votes_a = ?, votes_b = ? WHERE id = ?",
+                  [nextA, nextB, id]
+                ).then(function () {
+                  return syncOwnerReactions(ownerId, delta);
+                });
+              });
+            } else if (act === "delete") {
+              p = tursoQuery("DELETE FROM votes WHERE battle_id = ?", [id]).then(function () {
+                return tursoQuery("DELETE FROM reports WHERE battle_id = ?", [id]);
+              }).then(function () {
+                return tursoQuery("DELETE FROM battles WHERE id = ?", [id]);
+              });
+            } else {
+              var status = act === "approve" ? "approved" : "rejected";
+              p = tursoQuery("UPDATE battles SET status = ? WHERE id = ?", [status, id]);
+            }
+
+            p.then(function () {
+              showToast("Vita ny fanovana ny reaction!", "success");
+              refreshAll();
+            }).catch(function (err) { showToast(err.message, "error"); });
+          });
+        }
+      }
+
+      function loadUsers() {
+        return tursoQuery("SELECT id, pseudo, is_banned, wins, reactions FROM users ORDER BY created_at DESC LIMIT 50").then(function (rows) {
+          if (!rows.length) {
+            $("usersList").innerHTML = '<div class="card">Mbola tsy misy mpampiasa.</div>';
+            return;
+          }
+          var html = "";
+          for (var i = 0; i < rows.length; i++) {
+            var u = rows[i];
+            var banned = Boolean(u.is_banned);
+            html +=
+              '<div class="item">' +
+                '<div class="item-head">' +
+                  '<div><div class="item-title">@' + u.pseudo + '</div><div class="item-meta">Wins: ' + u.wins + ' · Reactions: ' + u.reactions + '</div></div>' +
+                  '<span class="pill ' + (banned ? "pill-bad" : "pill-ok") + '">' + (banned ? "Banned" : "Active") + '</span>' +
+                '</div>' +
+                '<div class="actions">' +
+                  '<button class="btn ' + (banned ? "btn-success" : "btn-danger") + '" data-uid="' + u.id + '" data-ban="' + (banned ? "0" : "1") + '" type="button">' + (banned ? "Unban" : "Ban") + '</button>' +
+                '</div>' +
+              '</div>';
+          }
+          $("usersList").innerHTML = html;
+          var btns = $("usersList").querySelectorAll("button[data-uid]");
+          for (var j = 0; j < btns.length; j++) {
+            btns[j].addEventListener("click", function () {
+              var uid = this.dataset.uid;
+              var nextBan = Number(this.dataset.ban);
+              tursoQuery("UPDATE users SET is_banned = ? WHERE id = ?", [nextBan, uid]).then(function () {
+                showToast(nextBan ? "Voasakana ny kaonty." : "Naverina ny kaonty.", "success");
+                loadUsers();
+              }).catch(function (err) { showToast(err.message, "error"); });
+            });
+          }
+        });
+      }
+
+      function loadReports() {
+        return tursoQuery("SELECT r.id, r.battle_id, r.reason, r.status, b.title FROM reports r LEFT JOIN battles b ON b.id = r.battle_id ORDER BY r.created_at DESC LIMIT 40").then(function (rows) {
+          if (!rows.length) {
+            $("reportsList").innerHTML = '<div class="card">Tsy misy signalement.</div>';
+            return;
+          }
+          var html = "";
+          for (var i = 0; i < rows.length; i++) {
+            var r = rows[i];
+            html +=
+              '<div class="item">' +
+                '<div class="item-head">' +
+                  '<div class="item-title">' + (r.title || r.battle_id) + '</div>' +
+                  '<span class="pill ' + (r.status === "open" ? "pill-bad" : "pill-ok") + '">' + r.status + '</span>' +
+                '</div>' +
+                '<div class="item-meta">Antony: ' + r.reason + '</div>' +
+                '<div class="actions">' +
+                  '<button class="btn btn-success" data-rid="' + r.id + '" type="button">Resolved</button>' +
+                '</div>' +
+              '</div>';
+          }
+          $("reportsList").innerHTML = html;
+          var btns = $("reportsList").querySelectorAll("button[data-rid]");
+          for (var j = 0; j < btns.length; j++) {
+            btns[j].addEventListener("click", function () {
+              tursoQuery("UPDATE reports SET status = 'resolved' WHERE id = ?", [this.dataset.rid]).then(function () {
+                showToast("Voavaha ny signalement.", "success");
+                refreshAll();
+              }).catch(function (err) { showToast(err.message, "error"); });
+            });
+          }
+        });
+      }
+
+      function loadBanner() {
+        return tursoQuery("SELECT value FROM app_settings WHERE key = 'announcement' LIMIT 1").then(function (rows) {
+          $("bannerInput").value = (rows[0] && rows[0].value) || "";
+        });
+      }
+
+      function refreshAll() {
+        refreshStats().catch(function () {});
+        loadBattles().catch(function (err) { showToast(err.message, "error"); });
+        loadUsers().catch(function () {});
+        loadReports().catch(function () {});
+        loadBanner().catch(function () {});
+      }
+
+      function openDash() {
+        $("loginView").classList.add("hidden");
+        $("dashView").classList.remove("hidden");
+        $("logoutBtn").classList.remove("hidden");
+        refreshAll();
+      }
+
+      $("loginForm").addEventListener("submit", function (e) {
+        e.preventDefault();
+        if ($("adminPassInput").value === ADMIN_PASSWORD) {
+          localStorage.setItem(AUTH_KEY, "1");
+          hideToast();
+          openDash();
+        } else {
+          showToast("Diso ny tenimiafina admin.", "error");
+        }
+      });
+
+      $("logoutBtn").addEventListener("click", function () {
+        localStorage.removeItem(AUTH_KEY);
+        $("dashView").classList.add("hidden");
+        $("logoutBtn").classList.add("hidden");
+        $("loginView").classList.remove("hidden");
+      });
+
+      var tabBtns = document.querySelectorAll(".tab-btn");
+      for (var t = 0; t < tabBtns.length; t++) {
+        tabBtns[t].addEventListener("click", function () {
+          var target = this.dataset.tab;
+          for (var k = 0; k < tabBtns.length; k++) tabBtns[k].classList.remove("active");
+          this.classList.add("active");
+          $("tabBattles").classList.toggle("hidden", target !== "battles");
+          $("tabUsers").classList.toggle("hidden", target !== "users");
+          $("tabReports").classList.toggle("hidden", target !== "reports");
+          $("tabBanner").classList.toggle("hidden", target !== "banner");
+        });
+      }
+
+      $("saveBannerBtn").addEventListener("click", function () {
+        var msg = $("bannerInput").value.trim();
+        tursoQuery(
+          "INSERT OR REPLACE INTO app_settings (key, value, updated_at) VALUES ('announcement', ?, ?)",
+          [msg, Date.now()]
+        ).then(function () {
+          showToast("Nalefa tany amin'ny APK User ny hafatra!", "success");
+        }).catch(function (err) { showToast(err.message, "error"); });
+      });
+
+      $("clearBannerBtn").addEventListener("click", function () {
+        tursoQuery("DELETE FROM app_settings WHERE key = 'announcement'").then(function () {
+          $("bannerInput").value = "";
+          showToast("Voafafa ny hafatra.", "success");
+        }).catch(function (err) { showToast(err.message, "error"); });
+      });
+
+      $("toastClose").addEventListener("click", hideToast);
+
+      if (localStorage.getItem(AUTH_KEY) === "1") openDash();
+    })();
+  </script>
+</body>
+</html>
